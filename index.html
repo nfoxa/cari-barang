@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cari Barang Serangkailah.id</title>
+<title>Katalog Barang</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.2/firebase-database-compat.js"></script>
 <style>
   :root{
     --paper:#F6F5F0;
@@ -85,6 +87,33 @@
   }
   #sheet-link svg{stroke:var(--white);flex-shrink:0;}
   #sheet-link:hover{background:var(--teal-deep);border-color:var(--teal-deep);}
+
+  #visitor-badge{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+    color:var(--ink-soft);
+    background:var(--white);
+    border:1px solid var(--line);
+    padding:6px 12px;
+    border-radius:3px;
+    white-space:nowrap;
+  }
+  #visitor-badge .dot{
+    width:8px;height:8px;
+    border-radius:50%;
+    background:#3E9C6F;
+    box-shadow:0 0 0 0 rgba(62,156,111,.6);
+    animation:pulse 2s infinite;
+  }
+  #visitor-count{color:var(--teal-deep);font-weight:600;}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(62,156,111,.5);}
+    70%{box-shadow:0 0 0 6px rgba(62,156,111,0);}
+    100%{box-shadow:0 0 0 0 rgba(62,156,111,0);}
+  }
 
   .controls{
     display:flex;
@@ -312,14 +341,15 @@
 <div class="wrap">
   <header>
     <div>
-      <h1>Cari Barang Serangkailah.id</h1>
+      <h1>Katalog Barang</h1>
       <p>Cari dan telusuri daftar barang dari basis data spreadsheet</p>
     </div>
     <div class="header-actions">
+      <div id="visitor-badge"><span class="dot"></span><span id="visitor-count">–</span> sedang mengakses</div>
       <div id="item-count">memuat data…</div>
       <button id="sheet-link" type="button" onclick="checkSheetPassword(event)">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M21 14v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"></path></svg>
-        Update Barang
+        Buka Spreadsheet
       </button>
     </div>
   </header>
@@ -378,7 +408,7 @@
 
 <script>
 const SHEET_PASSWORD_HASH = "7a989c6a07b7a9428e3ccdce195be80aecd15340ec5cb772ac1b055aa759cf03";
-const SHEET_EDIT_URL = "https://docs.google.com/spreadsheets/d/1TtpnVCYih304eRIH-LTowS-z3YZ-ADAq5duEhXRP7bI/edit?usp=sharing";
+const SHEET_EDIT_URL = "https://docs.google.com/spreadsheets/d/1on76iB4iQxn5zHUFfHKF8MyAvqQhpCcFLUfwM5R4m2o/edit?usp=sharing";
 
 async function sha256Hex(text){
   const buf = new TextEncoder().encode(text);
@@ -421,12 +451,50 @@ passwordForm.addEventListener('submit', async (e) => {
 passwordCancel.addEventListener('click', closePasswordModal);
 passwordOverlay.addEventListener('click', (e) => { if(e.target === passwordOverlay) closePasswordModal(); });
 
-const SHEET_ID = "1TtpnVCYih304eRIH-LTowS-z3YZ-ADAq5duEhXRP7bI";
+// ====== PENGHITUNG PENGUNJUNG REAL-TIME (Firebase Realtime Database) ======
+// GANTI nilai di bawah ini dengan config dari Firebase Console project kamu.
+const firebaseConfig = {
+  apiKey: "GANTI_DENGAN_API_KEY",
+  authDomain: "GANTI_DENGAN_PROJECT.firebaseapp.com",
+  databaseURL: "https://GANTI_DENGAN_PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "GANTI_DENGAN_PROJECT_ID",
+  appId: "GANTI_DENGAN_APP_ID"
+};
+
+function initVisitorCounter(){
+  try{
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const sessionId = 'v_' + Math.random().toString(36).slice(2) + '_' + Date.now();
+    const myPresenceRef = db.ref('presence/' + sessionId);
+    const presenceListRef = db.ref('presence');
+    const connectedRef = db.ref('.info/connected');
+
+    connectedRef.on('value', (snap) => {
+      if(snap.val() === true){
+        myPresenceRef.onDisconnect().remove().then(() => {
+          myPresenceRef.set(true);
+        });
+      }
+    });
+
+    presenceListRef.on('value', (snap) => {
+      const count = snap.exists() ? Object.keys(snap.val()).length : 0;
+      document.getElementById('visitor-count').textContent = count;
+    });
+  }catch(err){
+    document.getElementById('visitor-count').textContent = '–';
+    console.warn('Penghitung pengunjung belum aktif — isi firebaseConfig terlebih dahulu.', err);
+  }
+}
+initVisitorCounter();
+
+const SHEET_ID = "1on76iB4iQxn5zHUFfHKF8MyAvqQhpCcFLUfwM5R4m2o";
 const CSV_URLS = [
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sheet1`,
   `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`
 ];
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 50;
 
 let allItems = [];
 let filteredItems = [];

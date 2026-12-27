@@ -100,7 +100,9 @@
     padding:6px 12px;
     border-radius:3px;
     white-space:nowrap;
+    cursor:default;
   }
+  #visitor-badge.error{border-color:#B4402C;color:#B4402C;}
   #visitor-badge .dot{
     width:8px;height:8px;
     border-radius:50%;
@@ -108,7 +110,9 @@
     box-shadow:0 0 0 0 rgba(62,156,111,.6);
     animation:pulse 2s infinite;
   }
+  #visitor-badge.error .dot{background:#B4402C;animation:none;box-shadow:none;}
   #visitor-count{color:var(--teal-deep);font-weight:600;}
+  #visitor-badge.error #visitor-count{color:#B4402C;}
   @keyframes pulse{
     0%{box-shadow:0 0 0 0 rgba(62,156,111,.5);}
     70%{box-shadow:0 0 0 6px rgba(62,156,111,0);}
@@ -345,7 +349,7 @@
       <p>Cari dan telusuri daftar barang dari basis data spreadsheet</p>
     </div>
     <div class="header-actions">
-      <div id="visitor-badge"><span class="dot"></span><span id="visitor-count">–</span> sedang mengakses</div>
+      <div id="visitor-badge" title="–"><span class="dot"></span><span id="visitor-count">–</span> sedang mengakses</div>
       <div id="item-count">memuat data…</div>
       <button id="sheet-link" type="button" onclick="checkSheetPassword(event)">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M14 3h7v7"></path><path d="M10 14 21 3"></path><path d="M21 14v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6"></path></svg>
@@ -452,16 +456,24 @@ passwordCancel.addEventListener('click', closePasswordModal);
 passwordOverlay.addEventListener('click', (e) => { if(e.target === passwordOverlay) closePasswordModal(); });
 
 // ====== PENGHITUNG PENGUNJUNG REAL-TIME (Firebase Realtime Database) ======
-// GANTI nilai di bawah ini dengan config dari Firebase Console project kamu.
+// PENTING soal databaseURL: itu HARUS alamat Realtime Database (diawali https://,
+// diakhiri "firebaseio.com" atau "firebasedatabase.app"), BUKAN alamat Firebase
+// Storage (yang berakhiran "firebasestorage.app" tanpa https://).
+// Cara mendapatkan yang benar: Firebase Console → Build → Realtime Database →
+// alamatnya tertulis besar di bagian atas halaman data, contoh:
+// "https://caribarang-4040b-default-rtdb.asia-southeast1.firebasedatabase.app"
+// Kalau belum pernah klik "Create Database" di menu Realtime Database, lakukan
+// itu dulu — tanpa database dibuat, alamat itu tidak akan pernah ada.
 const firebaseConfig = {
   apiKey: "AIzaSyCIlfaUzpz8R2tuqPsCQ8dDeTrkHj2DSwU",
   authDomain: "caribarang-4040b.firebaseapp.com",
-  databaseURL: "https://caribarang-4040b-default-rtdb.asia-southeast1.firebasedatabase.app/",
+  databaseURL: "https://caribarang-4040b-default-rtdb.asia-southeast1.firebasedatabase.app", // lihat catatan di atas
   projectId: "caribarang-4040b",
   appId: "1:741467795273:web:5d7cb2676bef7f66ae7498"
 };
 
 function initVisitorCounter(){
+  const badge = document.getElementById('visitor-badge');
   try{
     firebase.initializeApp(firebaseConfig);
     const db = firebase.database();
@@ -476,15 +488,27 @@ function initVisitorCounter(){
           myPresenceRef.set(true);
         });
       }
+    }, (err) => {
+      badge.classList.add('error');
+      badge.title = 'Gagal konek: ' + err.message;
+      document.getElementById('visitor-count').textContent = '!';
     });
 
     presenceListRef.on('value', (snap) => {
+      badge.classList.remove('error');
+      badge.title = '';
       const count = snap.exists() ? Object.keys(snap.val()).length : 0;
       document.getElementById('visitor-count').textContent = count;
+    }, (err) => {
+      badge.classList.add('error');
+      badge.title = 'Gagal konek: ' + err.message;
+      document.getElementById('visitor-count').textContent = '!';
     });
   }catch(err){
-    document.getElementById('visitor-count').textContent = '–';
-    console.warn('Penghitung pengunjung belum aktif — isi firebaseConfig terlebih dahulu.', err);
+    badge.classList.add('error');
+    badge.title = err.message;
+    document.getElementById('visitor-count').textContent = '!';
+    console.warn('Penghitung pengunjung belum aktif — periksa firebaseConfig.', err);
   }
 }
 initVisitorCounter();

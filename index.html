@@ -572,7 +572,7 @@ async function loadData(urlIndex = 0){
         merk: (r[3] || '').trim(),
         type: (r[4] || '').trim(),
         satuan: (r[5] || '').trim(),
-        kategori: (r[6] || '').trim()
+        kategori: (r[7] || '').trim()
       });
     }
     if(items.length === 0) throw new Error('Tidak ada baris terbaca');

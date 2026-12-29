@@ -541,7 +541,7 @@ function buildGvizUrl(sheetUrl, sheetName = '') {
 
 async function server(action, payload = null) {
   // 1. Ambil data tabel langsung dari Google Sheets (Read-Only)
-  if (action === 'getItems') {
+if (action === 'getItems') {
     const url = buildGvizUrl(SHEET_URL, SHEET_NAME);
     const response = await fetch(url, {
       method: 'GET',
@@ -564,19 +564,52 @@ async function server(action, payload = null) {
       throw new Error('Google Sheets mengembalikan status error.');
     }
 
-    const colCount = parsed.table.cols.length;
+    const getCellText = (cell) => {
+      if (!cell || cell.v === null || cell.v === undefined) return '';
+      return String(cell.f !== undefined ? cell.f : cell.v).trim();
+    };
 
-    // Pastikan setiap baris punya jumlah kolom yang sama (termasuk Satuan & Kelompok Barang)
-    const rows = (parsed.table.rows || [])
-      .map((row) => {
+    const colCount = (parsed.table.cols || []).length;
+    let headers = (parsed.table.cols || []).map((col) =>
+      String(col.label || '').trim().toLowerCase()
+    );
+    let dataRows = parsed.table.rows || [];
+
+    // Jika gviz mengosongkan col.label, ambil header dari baris pertama
+    const hasLabels = headers.some((h) => h.includes('kode') || h.includes('nama'));
+    if (!hasLabels && dataRows.length > 0) {
+      const firstRowCells = dataRows[0].c || [];
+      headers = Array.from({ length: colCount }, (_, i) =>
+        getCellText(firstRowCells[i]).toLowerCase()
+      );
+      dataRows = dataRows.slice(1);
+    }
+
+    const findCol = (...keywords) =>
+      headers.findIndex((h) => keywords.some((k) => h === k || h.includes(k)));
+
+    // Cari indeks kolom berdasarkan header, dengan fallback ke urutan default Sheet1
+    const idxNo       = findCol('no') !== -1 ? findCol('no') : 0;
+    const idxKode     = findCol('kode barang', 'kode') !== -1 ? findCol('kode barang', 'kode') : 1;
+    const idxNama     = findCol('nama barang', 'nama') !== -1 ? findCol('nama barang', 'nama') : 2;
+    const idxSatuan   = findCol('satuan') !== -1 ? findCol('satuan') : 5;
+    const idxKategori = findCol('kelompok barang', 'kategori', 'kelompok') !== -1
+      ? findCol('kelompok barang', 'kategori', 'kelompok')
+      : 7;
+
+    return dataRows
+      .map((row, i) => {
         const cells = row.c || [];
-        return Array.from({ length: colCount }, (_, idx) => {
-          const cell = cells[idx];
-          if (!cell || cell.v === null || cell.v === undefined) return '';
-          // Gunakan nilai terformat (cell.f) jika tersedia, selain itu cell.v
-          return cell.f !== undefined ? cell.f : String(cell.v);
-        });
+        return {
+          no: getCellText(cells[idxNo]) || String(i + 1),
+          kode: getCellText(cells[idxKode]),
+          nama: getCellText(cells[idxNama]),
+          satuan: getCellText(cells[idxSatuan]),
+          kategori: getCellText(cells[idxKategori])
+        };
       })
+      .filter((item) => item.kode || item.nama);
+  }
       .filter((row) => row.some((val) => val !== ''));
 
     // Cek di Console browser untuk memastikan urutan indeks kolom

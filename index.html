@@ -439,7 +439,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;}
 }
-
 </style>
 </head>
 <body>
@@ -514,13 +513,49 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 </div>
 
 <script>
-// Bungkus google.script.run menjadi Promise
-function server(name, ...args){
-  return new Promise((resolve, reject) => {
-    google.script.run
-      .withSuccessHandler(resolve)
-      .withFailureHandler(reject)[name](...args);
-  });
+// ====== KONFIGURASI BACKEND GOOGLE APPS SCRIPT ======
+// Ganti dengan URL Web App hasil deploy dari Google Apps Script (akhiran /exec)
+const API_URL = 'PASTE_URL_WEB_APP_GAS_DI_SINI';
+
+// Pengganti google.script.run menggunakan fetch()
+async function server(action, payload = null){
+  if(!API_URL || API_URL === 'PASTE_URL_WEB_APP_GAS_DI_SINI'){
+    throw new Error('API_URL belum diisi. Masukkan URL Web App Google Apps Script Anda.');
+  }
+
+  let response;
+  if(action === 'getItems'){
+    const url = `${API_URL}?action=getItems&_t=${Date.now()}`;
+    response = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow'
+    });
+  }else{
+    // Content-Type text/plain mencegah CORS preflight (OPTIONS) yang tidak didukung GAS
+    response = await fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, ...(payload || {}) })
+    });
+  }
+
+  if(!response.ok){
+    throw new Error(`HTTP error ${response.status}`);
+  }
+
+  let result;
+  try{
+    result = await response.json();
+  }catch(_){
+    throw new Error('Respons server bukan JSON. Pastikan akses Web App GAS diset ke "Siapa saja" (Anyone).');
+  }
+
+  if(!result.ok){
+    throw new Error(result.error || 'Terjadi kesalahan pada server.');
+  }
+
+  return result.data;
 }
 
 const passwordOverlay = document.getElementById('password-overlay');
@@ -551,7 +586,7 @@ passwordForm.addEventListener('submit', async (e) => {
   submit.disabled = true;
   passwordError.style.display = 'none';
   try{
-    if(await server('checkPassword', password)){
+    if(await server('checkPassword', { password })){
       closePasswordModal();
       runUpdateData(password);
     }else{
@@ -579,7 +614,7 @@ async function runUpdateData(password){
   btn.title = '';
   label.textContent = 'Memproses…';
   try{
-    await server('updateData', password);
+    await server('updateData', { password });
     label.textContent = 'Memuat ulang…';
     await loadData();
     label.textContent = 'Data diperbarui ✓';

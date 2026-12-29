@@ -559,26 +559,31 @@ async function server(action, payload = null) {
       throw new Error('Format respons tidak valid. Pastikan akses spreadsheet diatur ke "Siapa saja yang memiliki link" (Pelihat).');
     }
 
-    let parsed;
-    try {
-      parsed = JSON.parse(text.slice(start, end + 1));
-    } catch (_) {
-      throw new Error('Gagal mem-parsing data JSON dari Google Sheets.');
-    }
-
+    const parsed = JSON.parse(text.slice(start, end + 1));
     if (parsed.status !== 'ok' || !parsed.table) {
       throw new Error('Google Sheets mengembalikan status error.');
     }
 
-    const headers = parsed.table.cols.map((col, idx) => (col.label || `Kolom_${idx + 1}`).trim());
+    const colCount = parsed.table.cols.length;
 
-   return (parsed.table.rows || [])
-      .map((row) =>
-        (row.c || []).map((cell) =>
-          cell && cell.v !== null && cell.v !== undefined ? cell.v : ''
-        )
-      )
+    // Pastikan setiap baris punya jumlah kolom yang sama (termasuk Satuan & Kelompok Barang)
+    const rows = (parsed.table.rows || [])
+      .map((row) => {
+        const cells = row.c || [];
+        return Array.from({ length: colCount }, (_, idx) => {
+          const cell = cells[idx];
+          if (!cell || cell.v === null || cell.v === undefined) return '';
+          // Gunakan nilai terformat (cell.f) jika tersedia, selain itu cell.v
+          return cell.f !== undefined ? cell.f : String(cell.v);
+        });
+      })
       .filter((row) => row.some((val) => val !== ''));
+
+    // Cek di Console browser untuk memastikan urutan indeks kolom
+    console.log('Header:', parsed.table.cols.map((c, i) => `${i}: ${c.label}`));
+    console.log('Contoh baris 1:', rows[0]);
+
+    return rows;
   }
 
   // 2. Aksi selain getItems (tambah/edit/hapus) tetap lewat GAS Web App

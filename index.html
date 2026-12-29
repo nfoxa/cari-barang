@@ -517,47 +517,89 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 // Ganti dengan URL Web App hasil deploy dari Google Apps Script (akhiran /exec)
 const API_URL = 'https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec';
 
-// Pengganti google.script.run menggunakan fetch()
-async function server(action, payload = null){
-  if(!API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec'){
-    throw new Error('API_URL belum diisi. Masukkan URL Web App Google Apps Script Anda.');
+const SHEET_ID = '1on76iB4iQxn5zHUFfHKF8MyAvqQhpCcFLUfwM5R4m2o';
+const SHEET_GID = '0';
+
+async function server(action, payload = null) {
+  // 1. Ambil data tabel langsung dari Google Sheets (Read-Only)
+  if (action === 'getItems') {
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${SHEET_GID}&headers=1&_t=${Date.now()}`;
+    const response = await fetch(url);
+    if (!response.ok) {
+      throw new Error(`HTTP error ${response.status}`);
+    }
+
+    const text = await response.text();
+    // Bersihkan pembungkus JSONP dari respons Google Sheets
+    const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
+    if (!match) {
+      throw new Error('Gagal membaca Spreadsheet. Pastikan izin akses diatur ke "Siapa saja yang memiliki link" (Viewer).');
+    }
+
+    const json = JSON.parse(match[1]);
+    if (json.status === 'error') {
+      const msg = json.errors?.[0]?.detailed_message || 'Terjadi kesalahan saat membaca Spreadsheet.';
+      throw new Error(msg);
+    }
+
+    const cols = json.table.cols.map((col, idx) => (col.label || `col_${idx}`).trim());
+    const rows = json.table.rows || [];
+
+    // Konversi baris menjadi array of objects sesuai header kolom
+    return rows
+      .filter(row => row && row.c && row.c.some(cell => cell && cell.v !== null && cell.v !== ''))
+      .map(row => {
+        const item = {};
+        cols.forEach((header, idx) => {
+          const cell = row.c[idx];
+          item[header] = cell ? (cell.v ?? '') : '';
+        });
+        return item;
+      });
   }
 
-  let response;
-  if(action === 'getItems'){
-    const url = `${API_URL}?action=getItems&_t=${Date.now()}`;
-    response = await fetch(url, {
-      method: 'GET',
-      redirect: 'follow'
-    });
-  }else{
-    // Content-Type text/plain mencegah CORS preflight (OPTIONS) yang tidak didukung GAS
-    response = await fetch(API_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, ...(payload || {}) })
-    });
+  // 2. Aksi selain getItems (tambah/edit/hapus) tetap memerlukan Web App GAS
+  if (!API_URL || API_URL === 'PASTE_URL_WEB_APP_GAS_DI_SINI') {
+    throw new Error('Aksi ubah data (POST) tetap memerlukan URL Web App Google Apps Script pada API_URL.');
   }
 
-  if(!response.ok){
+  const baseUrl = API_URL
+    .trim()
+    .split('?')[0]
+    .replace(/\/macros\/u\/\d+\/s\//, '/macros/s/')
+    .replace(/\/+$/, '');
+
+  const response = await fetch(baseUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, ...(payload || {}) })
+  });
+
+  const text = await response.text();
+  if (!response.ok) {
     throw new Error(`HTTP error ${response.status}`);
   }
 
   let result;
-  try{
-    result = await response.json();
-  }catch(_){
-    throw new Error('Respons server bukan JSON. Pastikan akses Web App GAS diset ke "Siapa saja" (Anyone).');
+  try {
+    result = JSON.parse(text);
+  } catch (_) {
+    throw new Error('Respons server bukan JSON. Cek izin "Anyone" pada deployment GAS atau matikan ad-blocker.');
   }
 
-  if(!result.ok){
-    throw new Error(result.error || 'Terjadi kesalahan pada server.');
+  if (result && typeof result === 'object' && 'ok' in result) {
+    if (!result.ok) {
+      throw new Error(result.error || 'Terjadi kesalahan pada server.');
+    }
+    return result.data;
   }
 
-  return result.data;
+  if (Array.isArray(result)) return result;
+
+  throw new Error('Format JSON tidak dikenali oleh frontend.');
 }
-
+  
 const passwordOverlay = document.getElementById('password-overlay');
 const passwordForm = document.getElementById('password-form');
 const passwordInput = document.getElementById('password-input');

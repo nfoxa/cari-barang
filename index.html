@@ -559,7 +559,7 @@ async function server(action, payload = null) {
   }
 
   // 2. Aksi selain getItems (tambah/edit/hapus) tetap memerlukan Web App GAS
-  if (!API_URL || API_URL === 'PASTE_URL_WEB_APP_GAS_DI_SINI') {
+  if (!API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec') {
     throw new Error('Aksi ubah data (POST) tetap memerlukan URL Web App Google Apps Script pada API_URL.');
   }
 

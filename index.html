@@ -610,7 +610,6 @@ if (action === 'getItems') {
       })
       .filter((item) => item.kode || item.nama);
   }
-      .filter((row) => row.some((val) => val !== ''));
 
     // Cek di Console browser untuk memastikan urutan indeks kolom
     console.log('Header:', parsed.table.cols.map((c, i) => `${i}: ${c.label}`));

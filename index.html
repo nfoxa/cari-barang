@@ -523,43 +523,77 @@ const SHEET_GID = '0';
 async function server(action, payload = null) {
   // 1. Ambil data tabel langsung dari Google Sheets (Read-Only)
   if (action === 'getItems') {
-    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:json&gid=${SHEET_GID}&headers=1&_t=${Date.now()}`;
-    const response = await fetch(url);
+    const url = buildGvizUrl(SHEET_URL, SHEET_NAME);
+    const response = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow'
+    });
+
     if (!response.ok) {
-      throw new Error(`HTTP error ${response.status}`);
+      throw new Error(`Gagal mengambil data Sheets (HTTP ${response.status})`);
     }
 
     const text = await response.text();
-    // Bersihkan pembungkus JSONP dari respons Google Sheets
-    const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
-    if (!match) {
-      throw new Error('Gagal membaca Spreadsheet. Pastikan izin akses diatur ke "Siapa saja yang memiliki link" (Viewer).');
+    const start = text.indexOf('{');
+    const end = text.lastIndexOf('}');
+    if (start === -1 || end === -1) {
+      throw new Error('Format respons tidak valid. Pastikan akses spreadsheet diatur ke "Siapa saja yang memiliki link" (Pelihat).');
     }
 
-    const json = JSON.parse(match[1]);
-    if (json.status === 'error') {
-      const msg = json.errors?.[0]?.detailed_message || 'Terjadi kesalahan saat membaca Spreadsheet.';
-      throw new Error(msg);
+    const parsed = JSON.parse(text.slice(start, end + 1));
+    if (parsed.status !== 'ok' || !parsed.table) {
+      throw new Error('Google Sheets mengembalikan status error.');
     }
 
-    const cols = json.table.cols.map((col, idx) => (col.label || `col_${idx}`).trim());
-    const rows = json.table.rows || [];
+    const getCellText = (cell) => {
+      if (!cell || cell.v === null || cell.v === undefined) return '';
+      return String(cell.f !== undefined ? cell.f : cell.v).trim();
+    };
 
-    // Konversi baris menjadi array of objects sesuai header kolom
-    return rows
-      .filter(row => row && row.c && row.c.some(cell => cell && cell.v !== null && cell.v !== ''))
-      .map(row => {
-        const item = {};
-        cols.forEach((header, idx) => {
-          const cell = row.c[idx];
-          item[header] = cell ? (cell.v ?? '') : '';
-        });
-        return item;
-      });
+    const colCount = (parsed.table.cols || []).length;
+    let headers = (parsed.table.cols || []).map((col) =>
+      String(col.label || '').trim().toLowerCase()
+    );
+    let dataRows = parsed.table.rows || [];
+
+    // Jika gviz mengosongkan col.label, ambil header dari baris pertama
+    const hasLabels = headers.some((h) => h.includes('kode') || h.includes('nama'));
+    if (!hasLabels && dataRows.length > 0) {
+      const firstRowCells = dataRows[0].c || [];
+      headers = Array.from({ length: colCount }, (_, i) =>
+        getCellText(firstRowCells[i]).toLowerCase()
+      );
+      dataRows = dataRows.slice(1);
+    }
+
+    const findCol = (...keywords) =>
+      headers.findIndex((h) => keywords.some((k) => h === k || h.includes(k)));
+
+    // Cari indeks kolom berdasarkan header, dengan fallback ke urutan default Sheet1
+    const idxNo       = findCol('no') !== -1 ? findCol('no') : 0;
+    const idxKode     = findCol('kode barang', 'kode') !== -1 ? findCol('kode barang', 'kode') : 1;
+    const idxNama     = findCol('nama barang', 'nama') !== -1 ? findCol('nama barang', 'nama') : 2;
+    const idxSatuan   = findCol('satuan') !== -1 ? findCol('satuan') : 5;
+    const idxKategori = findCol('kelompok barang', 'kategori', 'kelompok') !== -1
+      ? findCol('kelompok barang', 'kategori', 'kelompok')
+      : 7;
+
+    return dataRows
+      .map((row, i) => {
+        const cells = row.c || [];
+        return {
+          no: getCellText(cells[idxNo]) || String(i + 1),
+          kode: getCellText(cells[idxKode]),
+          nama: getCellText(cells[idxNama]),
+          satuan: getCellText(cells[idxSatuan]),
+          kategori: getCellText(cells[idxKategori])
+        };
+      })
+      .filter((item) => item.kode || item.nama);
   }
 
   // 2. Aksi selain getItems (tambah/edit/hapus) tetap memerlukan Web App GAS
-  if (!API_URL || API_URL === 'PASTE_URL_WEB_APP_GAS_DI_SINI') {
+  if (!API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec') {
     throw new Error('Aksi ubah data (POST) tetap memerlukan URL Web App Google Apps Script pada API_URL.');
   }
 

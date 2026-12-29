@@ -519,7 +519,7 @@ const API_URL = 'PASTE_URL_WEB_APP_GAS_DI_SINI';
 
 // Pengganti google.script.run menggunakan fetch()
 async function server(action, payload = null){
-  if(!API_URL || API_URL === 'PASTE_URL_WEB_APP_GAS_DI_SINI'){
+  if(!API_URL || API_URL === 'https://script.google.com/macros/s/AKfycby2XAhqOKziL7XxLV_jsVe_lRUIahK5phIroNbqYH8RAZ8JTqNoX_D0lo_lnQXOP9KfzA/exec'){
     throw new Error('API_URL belum diisi. Masukkan URL Web App Google Apps Script Anda.');
   }
 

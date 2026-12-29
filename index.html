@@ -572,16 +572,13 @@ async function server(action, payload = null) {
 
     const headers = parsed.table.cols.map((col, idx) => (col.label || `Kolom_${idx + 1}`).trim());
 
-    return (parsed.table.rows || [])
-      .map((row) => {
-        const item = {};
-        headers.forEach((header, idx) => {
-          const cell = row.c && row.c[idx];
-          item[header] = cell && cell.v !== null && cell.v !== undefined ? cell.v : '';
-        });
-        return item;
-      })
-      .filter((item) => Object.values(item).some((val) => val !== ''));
+   return (parsed.table.rows || [])
+      .map((row) =>
+        (row.c || []).map((cell) =>
+          cell && cell.v !== null && cell.v !== undefined ? cell.v : ''
+        )
+      )
+      .filter((row) => row.some((val) => val !== ''));
   }
 
   // 2. Aksi selain getItems (tambah/edit/hapus) tetap lewat GAS Web App

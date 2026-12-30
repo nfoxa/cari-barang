@@ -585,11 +585,14 @@ async function server(action, payload = null) {
 
     return rows;
   }
-
-  // 2. Aksi selain getItems (tambah/edit/hapus) tetap lewat GAS Web App
-  if (typeof API_URL === 'undefined' || !API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec') {
-    throw new Error('API_URL belum diisi. Aksi simpan/ubah/hapus tetap memerlukan URL Web App Google Apps Script.');
+// 2. Aksi selain getItems (checkPassword / updateData) lewat GAS Web App
+  if (typeof API_URL === 'undefined' || !API_URL || API_URL.includes('https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec')) {
+    throw new Error('API_URL belum diisi dengan URL Web App Google Apps Script yang valid.');
   }
+  // 2. Aksi selain getItems (tambah/edit/hapus) tetap lewat GAS Web App
+  // if (typeof API_URL === 'undefined' || !API_URL || API_URL === 'https://script.google.com/macros/s/AKfycbwRRzQPbWcjTvntC-rzMMZVwyUaGOLFRBTY7bSPFuL4P0s2Lx9jQ7rgcqDv9ook_NGwVw/exec') {
+  //   throw new Error('API_URL belum diisi. Aksi simpan/ubah/hapus tetap memerlukan URL Web App Google Apps Script.');
+  // }
 
   const baseUrl = API_URL
     .trim()

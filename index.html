@@ -515,7 +515,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 <script>
 const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1on76iB4iQxn5zHUFfHKF8MyAvqQhpCcFLUfwM5R4m2o/edit?usp=sharing';
 const SHEET_NAME = 'Sheet1';
-const API_URL = 'https://script.google.com/macros/s/AKfycbzBmacwcl29yNNDoNRFH-F0iLhEgoJi9IfjSx8Z0L_jyTLkIY5dHi271LypU8xBHjuiNw/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycby2mPYcUH3SR4fPaq7ahaN2hHdX3Q29wLCAUwLtZvmxvkGMTMeIFM4Tz02aI-fenm9CuQ/exec';
 
 function buildGvizUrl(sheetUrl, sheetName = '') {
   const idMatch = sheetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
@@ -587,7 +587,7 @@ async function server(action, payload = null) {
     return rows;
   }
 // 2. Aksi selain getItems (checkPassword / updateData) lewat GAS Web App
-  if (typeof API_URL === 'undefined' || !API_URL || API_URL.includes('https://script.google.com/macros/s/AKfycbzBmacwcl29yNNDoNRFH-F0iLhEgoJi9IfjSx8Z0L_jyTLkIY5dHi271LypU8xBHjuiNw/exec')) {
+  if (typeof API_URL === 'undefined' || !API_URL || API_URL.includes('https://script.google.com/macros/s/AKfycby2mPYcUH3SR4fPaq7ahaN2hHdX3Q29wLCAUwLtZvmxvkGMTMeIFM4Tz02aI-fenm9CuQ/exec')) {
     throw new Error('API_URL belum diisi dengan URL Web App Google Apps Script yang valid.');
   }
   // 2. Aksi selain getItems (tambah/edit/hapus) tetap lewat GAS Web App

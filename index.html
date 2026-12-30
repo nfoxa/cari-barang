@@ -436,6 +436,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
   outline:2px solid #80C7B2;
   outline-offset:2px;
 }
+/* ===== ANIMASI TOMBOL UPDATE ===== */
+#sheet-link.loading,#sheet-link.loading:hover{
+  cursor:progress;
+  background-color:#397D6D;
+  background-image:linear-gradient(45deg,rgba(255,255,255,.16) 25%,transparent 25%,transparent 50%,rgba(255,255,255,.16) 50%,rgba(255,255,255,.16) 75%,transparent 75%,transparent);
+  background-size:24px 24px;
+  animation:stripes .8s linear infinite;
+}
+#sheet-link.loading svg{animation:spin .8s linear infinite;}
+@keyframes stripes{to{background-position:24px 0;}}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;}
 }
@@ -515,7 +526,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{
 <script>
 const SHEET_URL = 'https://docs.google.com/spreadsheets/d/1on76iB4iQxn5zHUFfHKF8MyAvqQhpCcFLUfwM5R4m2o/edit?usp=sharing';
 const SHEET_NAME = 'Sheet1';
-const API_URL = 'https://script.google.com/macros/s/AKfycbxax7MKpJ6Q82NQ7J60IwQlusEyiUqx9X1KlPa_AzQZrL61JsR91aBRPFpEwJwVybvyrA/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycby2mPYcUH3SR4fPaq7ahaN2hHdX3Q29wLCAUwLtZvmxvkGMTMeIFM4Tz02aI-fenm9CuQ/exec';
 
 function buildGvizUrl(sheetUrl, sheetName = '') {
   const idMatch = sheetUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
@@ -680,7 +691,8 @@ async function runUpdateData(password){
   const btn = document.getElementById('sheet-link');
   const label = document.getElementById('update-label');
   btn.disabled = true;
-  btn.style.opacity = '.7';
+  btn.classList.add('loading');
+  btn.setAttribute('aria-busy', 'true');
   btn.title = '';
   label.textContent = 'Memproses…';
   try{
@@ -689,14 +701,16 @@ async function runUpdateData(password){
     await loadData();
     label.textContent = 'Data diperbarui ✓';
   }catch(err){
+    btn.classList.remove('loading');
     label.textContent = 'Gagal, coba lagi';
     btn.title = err.message;
     alert('Gagal memperbarui data: ' + err.message);
   }
+  btn.classList.remove('loading');
+  btn.removeAttribute('aria-busy');
   setTimeout(() => {
     label.textContent = 'Update Data';
     btn.disabled = false;
-    btn.style.opacity = '';
     updating = false;
   }, 2500);
 }
